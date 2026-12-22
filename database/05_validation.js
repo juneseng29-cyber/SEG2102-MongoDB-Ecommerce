@@ -1,0 +1,41 @@
+load((process.env.SEG2102_ROOT || "/tmp/seg2102_v4") + "/database/00_common.js");
+(() => {
+    const s = SEG2102;
+    s.admin();
+    const main = s.database.getCollection("products");
+    const before = main.countDocuments({});
+    const col = s.collection("validation_test_products");
+    s.setValidation(col, true);
+    const stem = "VAL-" + new ObjectId() + "-";
+    const valid = n => s.product(stem + n);
+    print("=== JSON SCHEMA VALIDATION ===");
+    print("Collection: " + s.DB_NAME + "." + col.getName());
+    printjson(s.database.getCollectionInfos({name:col.getName()})[0].options);
+    let passed = 0;
+    col.insertOne(valid(1)); print("T1 Valid product: PASSED - Accepted"); passed++;
+    function reject(label, n, mutate) {
+        const p = valid(n); mutate(p);
+        s.expectError(label, ()=>col.insertOne(p), 121); passed++;
+    }
+    reject("T2 Negative price",2,p=>p.price=-1);
+    reject("T3 Negative stock",3,p=>p.stock=NumberInt(-1));
+    reject("T4 Invalid status",4,p=>p.status="unknown");
+    reject("T5 Missing name",5,p=>delete p.name);
+    reject("T6 Incorrect price type",6,p=>p.price="29.99");
+    reject("T7 Incorrect expiration type",7,p=>p.expiresAt="tomorrow");
+    reject("T8 Fractional stock",8,p=>p.stock=1.5);
+    const updated = col.updateOne({sku:stem+"1"},{$set:{price:29.99,stock:NumberInt(20)}});
+    s.check(updated.matchedCount===1,"Valid update not matched.");
+    print("T9 Valid update: PASSED - Accepted"); passed++;
+    s.expectError("T10 Invalid update",()=>col.updateOne({sku:stem+"1"},{$set:{price:-100}}),121); passed++;
+    s.check(Number(col.findOne({sku:stem+"1"}).price)===29.99,"Rejected update changed price.");
+    col.insertOne(s.product(stem+"11",{status:"expired",expiresAt:s.futureDate()}));
+    print("T11 Expired status accepted with a future benchmark date: PASSED"); passed++;
+    s.check(s.validCount(col)===0 && main.countDocuments({})===before,"Unexpected invalid data or main count change.");
+    print("=== VALIDATION SUMMARY ===");
+    print("Tests passed: " + passed);
+    print("Tests failed: 0");
+    print("Price after rejected update: " + col.findOne({sku:stem+"1"}).price);
+    print("Main products before/after: " + before + "/" + main.countDocuments({}));
+    print("VALIDATION TEST: PASSED");
+})();

@@ -1,0 +1,47 @@
+load((process.env.SEG2102_ROOT || "/tmp/seg2102_v4") + "/database/00_common.js");
+(() => {
+    const s=SEG2102;
+    s.admin();
+    const selected=String(process.env.BENCH_CONFIG || "").toUpperCase();
+    s.check(selected==="ALL" || Object.hasOwn(s.configs,selected),"Set BENCH_CONFIG to C1, C2, C3, C4, C5 or ALL explicitly.");
+    s.check(s.database.getCollectionNames().includes("products"),"No main dataset. Complete the verified import first.");
+    const col=s.database.getCollection("products");
+    const initial=col.countDocuments({});
+    const expected=Number(process.env.BENCH_EXPECTED_DOCS || "500000");
+    s.check(Number.isSafeInteger(expected) && expected>0,"BENCH_EXPECTED_DOCS must be a positive integer.");
+    s.check(initial===expected,"Wrong starting document count: expected "+expected+", actual "+initial+". No configuration changed.");
+    s.check(!!process.env.BENCH_SAFE_HOURS,"Explicitly set BENCH_SAFE_HOURS to exceed the FULL remaining experiment duration.");
+    const list=selected==="ALL"?Object.keys(s.configs):[selected];
+    const distribution=()=>col.aggregate([{$group:{_id:"$status",n:{$sum:1}}},{$sort:{_id:1}}]).toArray();
+    const countsBefore=EJSON.stringify(distribution());
+    const verifyContent=selected==="ALL" || process.env.BENCH_VERIFY_CONTENT==="1";
+    const hash=()=>{
+        const h=s.worked(s.database.runCommand({dbHash:1,collections:["products"]}),"dbHash");
+        s.check(typeof h.collections.products==="string","Missing products content hash.");
+        return h.collections.products;
+    };
+    const beforeHash=verifyContent?hash():null;
+    print("=== BENCHMARK CONFIGURATION ===");
+    print("Database: "+s.DB_NAME+" | Collection: products");
+    print("Initial document count: "+initial);
+    print("Required safe expiry window (hours): "+s.safeHours());
+    print("Workload account for every configuration: benchmark_rw");
+    print("Configuration changes performed by current admin; Python must authenticate separately.");
+    print("RBAC is evaluated independently, not as a C1-C5 factor.");
+    for(const c of list) s.configure(col,c);
+    const final=col.countDocuments({});
+    s.check(final===initial,"Dataset count changed; do not use the result.");
+    s.check(EJSON.stringify(distribution())===countsBefore,"Status distribution changed; do not use the result.");
+    if(verifyContent) s.check(hash()===beforeHash,"Dataset content hash changed; do not use the result.");
+    print("=== CONFIGURATION SUMMARY ===");
+    print("Configurations tested: "+list.length);
+    print("Configurations passed: "+list.length);
+    print("Configurations failed: 0");
+    print("Initial document count: "+initial);
+    print("Final document count: "+final);
+    print("Final configuration: "+list[list.length-1]);
+    print("DATASET COUNT PRESERVATION: PASSED");
+    print("STATUS DISTRIBUTION PRESERVATION: PASSED");
+    if(verifyContent) print("DATASET CONTENT HASH PRESERVATION: PASSED");
+    
+})();
