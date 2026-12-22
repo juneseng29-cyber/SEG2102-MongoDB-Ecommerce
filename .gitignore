@@ -1,0 +1,16 @@
+.env
+.env.*
+*.pem
+*.key
+*.log
+*.archive
+*.bson
+*.bson.gz
+dump/
+__pycache__/
+.venv/
+.DS_Store
+# New measured runs and reproduced analyses never replace historical evidence.
+benchmarks/workload_results*.csv
+results/reproduced/
+*.zip
