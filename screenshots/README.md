@@ -29,3 +29,9 @@ The following images document functional tests and CSV displays on the benchmark
 - [Reader permissions](member2/08_rbac_reader_test.png)
 - [Writer permissions](member2/09_rbac_writer_test.png)
 - [Scalability summary](member2/11_scalability_summary.png)
+
+## Supplementary workload demonstration
+
+[100-operation terminal capture](member2/12_Supplementary_Workload_Execution_100_Operations.webp) · [Runner and experiment scope](../supplementary/README.md)
+
+The command requested 80% reads with five workers. It recorded 77 reads and 23 write attempts. This capture belongs to a separate demonstration. The 45 main and 135 scalability trials each used 2,000 measured operations.

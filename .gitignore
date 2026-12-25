@@ -14,3 +14,7 @@ __pycache__/
 benchmarks/workload_results*.csv
 results/reproduced/
 *.zip
+
+# Ad hoc stock-update demonstrations
+/supplementary/results/workload_results.csv
+/results/workload_results.csv
